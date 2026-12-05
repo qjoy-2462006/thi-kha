@@ -30,7 +30,7 @@ Implementation follows the phased plan in [`docs/PRD.md`](docs/PRD.md) §11:
 | :--- | :--- | :--- |
 | P0 | Repo & docs (PRD, README, `.env.example`) | ✅ done |
 | P1 | Docker Compose + PostgreSQL 16 + SQLAlchemy models | ✅ done |
-| P2 | Provider management API (CRUD, test, model discovery) | ⏳ pending |
+| P2 | Provider management API (CRUD, test, model discovery) | ✅ done |
 | P3 | PDF core engine (extractor, Myanmar renderer, fonts) | ⏳ pending |
 | P4 | Routing failover + background translation job | ⏳ pending |
 | P5 | Next.js dashboard (Translate / History / Settings) | ⏳ pending |

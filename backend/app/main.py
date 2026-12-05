@@ -9,6 +9,7 @@ from sqlalchemy import text
 
 from app.config import settings
 from app.database import engine
+from app.api.routes_providers import router as providers_router
 
 
 @asynccontextmanager
@@ -18,6 +19,8 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Thi Kha API", version="0.1.0", lifespan=lifespan)
+
+app.include_router(providers_router)
 
 app.add_middleware(
     CORSMiddleware,

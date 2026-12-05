@@ -7,7 +7,8 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me-local}
       POSTGRES_DB: ${POSTGRES_DB:-thikha}
     ports:
-      - "${POSTGRES_HOST_PORT:-5432}:5432"
+      # Bound to loopback: local inspection via DBngin/TablePlus only (PRD §2).
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-5432}:5432"
     volumes:
       - ./data/postgres:/var/lib/postgresql/data
     healthcheck:
@@ -24,7 +25,8 @@ services:
     environment:
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-thikha}:${POSTGRES_PASSWORD:-change-me-local}@db:5432/${POSTGRES_DB:-thikha}
     ports:
-      - "${BACKEND_PORT:-8000}:8000"
+      # Bound to loopback: local self-hosted app, not LAN-exposed (PRD §1).
+      - "127.0.0.1:${BACKEND_PORT:-8000}:8000"
     volumes:
       - ./data/pdfs:/app/data/pdfs
     depends_on:
