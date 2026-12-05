@@ -54,7 +54,7 @@ English books and documents are abundant, but Burmese readers often lack access 
 | **Backend Runtime** | Python 3.14.6 (`python:3.14.6-slim`) |
 | **Backend Framework** | FastAPI + Uvicorn (async task handling & SSE live progress streaming) |
 | **Frontend Framework** | **Next.js (React) + TypeScript + Tailwind CSS** (responsive single-page dashboard) — *decision: 2026-12-05* |
-| **PDF & Burmese Shaping Engine** | `PyMuPDF` (`fitz`) for extraction; `uharfbuzz` + `ReportLab` / `WeasyPrint` for Myanmar Unicode complex text shaping |
+| **PDF & Burmese Shaping Engine** | `PyMuPDF` (`pymupdf`) for extraction **and** rendering — MuPDF embeds HarfBuzz, so Myanmar stacking/ligatures/diacritics shape correctly (D3 decided 2026-12-05 after shaping spike; `uharfbuzz` + `ReportLab`/`WeasyPrint` dropped for MVP — fewer system dependencies) |
 | **Database** | PostgreSQL 16 (host port `5432` exposed for direct inspection via **DBngin** or **TablePlus**) |
 | **Progress Transport** | Server-Sent Events (SSE) — one-directional server → client progress stream |
 | **Network / VPN** | Docker bridge/DNS pass-through to the host machine's VPN connection so all global AI providers work without geographical restrictions |
@@ -235,12 +235,17 @@ thi-kha/
 │       └── translated/              # Final generated Myanmar Unicode PDFs (*_mm.pdf)
 │
 ├── backend/                         # Python 3.14.6 FastAPI Service
-│   ├── Dockerfile                   # python:3.14.6-slim + PyMuPDF/HarfBuzz build dependencies
-│   ├── requirements.txt             # fastapi, uvicorn, pymupdf, uharfbuzz, sqlalchemy, asyncpg, httpx
-│   ├── fonts/                       # Bundled Myanmar Unicode fonts
+│   ├── Dockerfile                   # python:3.14.6-slim + PyMuPDF build dependencies
+│   ├── requirements.txt             # fastapi, uvicorn, pymupdf, sqlalchemy, asyncpg, httpx, alembic
+│   ├── requirements-dev.txt         # pytest, pytest-asyncio
+│   ├── pytest.ini                   # asyncio mode + pythonpath
+│   ├── fonts/                       # Bundled Myanmar Unicode fonts (OFL texts included)
 │   │   ├── NotoSansMyanmar-Regular.ttf
 │   │   ├── NotoSansMyanmar-Bold.ttf
-│   │   └── Padauk-Regular.ttf
+│   │   ├── Padauk-Regular.ttf
+│   │   ├── Padauk-Bold.ttf
+│   │   ├── OFL-NotoSansMyanmar.txt
+│   │   └── OFL-Padauk.txt
 │   └── app/
 │       ├── main.py                  # FastAPI entry point, CORS, SSE progress endpoints
 │       ├── config.py                # App & DB configuration settings
@@ -260,8 +265,13 @@ thi-kha/
 │           ├── router_engine.py     # Multi-provider auto-routing & failover manager
 │           ├── model_fetcher.py     # Auto-discovers available models per provider key
 │           ├── pdf_extractor.py     # Extracts text blocks & bounding boxes via PyMuPDF
-│           ├── pdf_builder.py       # Renders Myanmar Unicode with HarfBuzz & auto-scaling
+│           ├── pdf_builder.py       # Renders Myanmar Unicode (MuPDF/HarfBuzz) & auto-scaling
 │           └── translator_job.py    # Async background worker coordinating page translation
+│   └── tests/                       # pytest suite (isolated thikha_test DB + PDF engine tests)
+│       ├── conftest.py
+│       ├── test_providers.py
+│       ├── test_model_fetcher.py
+│       └── test_pdf_engine.py
 │
 └── frontend/                        # Next.js (React) Web Application
     ├── Dockerfile                   # Node 22 Alpine lightweight build
@@ -417,8 +427,8 @@ When an AI Agent is tasked with implementing this PRD, it must strictly adhere t
 | AS2 | PyMuPDF is AGPL-3.0 — acceptable for this local, personal self-hosted use; must be disclosed in README | Accepted |
 | AS3 | Free-tier provider quotas are sufficient for full-book runs; users supply their own keys | Assumption |
 | AS4 | Host VPN passes through Docker bridge DNS without extra proxy config | To verify in P2 (live Test Connection) |
-| AS5 | Font files (Noto Sans Myanmar, Padauk) are OFL-licensed and may be bundled | To verify license text at bundling (P3) |
+| AS5 | Font files (Noto Sans Myanmar, Padauk) are OFL-licensed and may be bundled | **Verified 2026-12-05** — OFL texts bundled in `backend/fonts/OFL-*.txt` |
 | D1 | Frontend framework | **Decided: Next.js (React)** — 2026-12-05 |
 | D2 | Base branch workflow | **Decided: `develop` + feature branches via PR** — 2026-12-05 |
-| D3 | ReportLab vs WeasyPrint as the final renderer (both listed in stack) | Decide in P3 after shaping spike; whichever supports HarfBuzz-injected glyph outlines cleanly |
+| D3 | ReportLab vs WeasyPrint as the final renderer (both listed in stack) | **Decided: neither — PyMuPDF/MuPDF HarfBuzz rendering** — 2026-12-05, verified by shaping spike (visual comparison) + engine tests; line-box model uses 1.5 em line height because the font's declared metrics span ~2.18 em |
 | D4 | Resume behavior for `failed` jobs: auto-resume on restart vs manual "Resume" button | Decide in P4 (leaning manual button) |
