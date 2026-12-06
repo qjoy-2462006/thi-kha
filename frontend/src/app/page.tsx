@@ -111,10 +111,6 @@ export default function TranslatePage() {
       .catch(() => undefined);
   }, [phase, bookId]);
 
-  useEffect(() => {
-    if (phase !== "running") setCancelling(false);
-  }, [phase]);
-
   const start = async () => {
     setError(null);
     if (!file) {
@@ -142,6 +138,7 @@ export default function TranslatePage() {
       await api.startTranslation(uploaded.book_id, range);
       setLogs([]);
       setPreviewVersion(0);
+      setCancelling(false); // entering running: drop any stale cancel flag
       setPhase("running");
     } catch (e) {
       setPhase("idle");
@@ -157,6 +154,7 @@ export default function TranslatePage() {
       setLogs([]);
       setProgress(null);
       setPreviewVersion(0);
+      setCancelling(false); // entering running: drop any stale cancel flag
       setPhase("running");
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Could not restart.");

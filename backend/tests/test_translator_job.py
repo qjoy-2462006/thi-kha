@@ -18,7 +18,6 @@ from app.config import settings
 from app.database import AsyncSessionLocal
 from app.models import BookHistory, Provider, TranslationLog
 from app.models.book import STATUS_COMPLETED, STATUS_FAILED
-from app.services import router_engine
 from app.services.model_fetcher import FetchResult
 from app.services.router_engine import COOLDOWNS, ChatError
 from app.services.translator_job import JOBS

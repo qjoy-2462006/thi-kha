@@ -37,7 +37,11 @@ export default function SettingsPage() {
   }, []);
 
   useEffect(() => {
-    void load();
+    // Defer to a microtask so no setState runs synchronously inside the
+    // effect (react-hooks/set-state-in-effect); behavior is identical.
+    queueMicrotask(() => {
+      void load();
+    });
   }, [load]);
 
   const mutate = async (fn: () => Promise<unknown>) => {

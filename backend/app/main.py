@@ -7,11 +7,11 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 
-from app.config import settings
-from app.database import engine
+from app.api.routes_history import router as history_router
 from app.api.routes_providers import router as providers_router
 from app.api.routes_translate import router as translate_router
-from app.api.routes_history import router as history_router
+from app.config import settings
+from app.database import engine
 
 
 @asynccontextmanager

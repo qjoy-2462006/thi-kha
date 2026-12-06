@@ -34,20 +34,80 @@ Implementation follows the phased plan in [`docs/PRD.md`](docs/PRD.md) §11:
 | P3 | PDF core engine (extractor, Myanmar renderer, fonts) | ✅ done |
 | P4 | Routing failover + background translation job | ✅ done |
 | P5 | Next.js dashboard (Translate / History / Settings) | ✅ done |
-| P6 | Hardening, NFR verification, release | ⏳ pending |
+| P6 | Hardening, NFR verification, release | ✅ done |
 
-## Getting Started
+## Getting Started (Docker)
 
-Runtime setup (Docker) lands with **P1**. Until then this repository contains documentation only:
+### Requirements
 
-- **Requirements document:** [`docs/PRD.md`](docs/PRD.md) — architecture, API contract, DB schema, acceptance criteria.
-- **Environment template:** [`.env.example`](.env.example) — copy to `.env` before starting containers (never commit `.env`).
+- Docker Desktop (or Docker Engine with Compose v2) running
+- Free loopback ports: `3000` (UI), `8000` (API), `5432` (PostgreSQL) — all
+  bound to `127.0.0.1` only; the app is never exposed to the LAN
+
+### 1. Clone and configure
 
 ```bash
 git clone https://github.com/qjoy-2462006/thi-kha.git
 cd thi-kha
-cp .env.example .env   # then edit values
+cp .env.example .env   # edit ports/passwords if needed (never commit .env)
 ```
+
+### 2. Build and start
+
+```bash
+docker compose up -d --build
+```
+
+First build takes a few minutes. Check status:
+
+```bash
+docker compose ps          # db + backend report healthy
+docker compose logs -f backend
+```
+
+### 3. Open the app
+
+Browse to **http://localhost:3000** — the Navbar badge shows **Ready** once
+the database and network are up *and at least one provider is active* (it
+shows *Degraded* on first run, before you add a provider).
+
+### 4. Add an AI provider (first run)
+
+**Settings → add provider**: a display name (e.g. `Groq`), your API key, and an
+optional Base URL for OpenAI-compatible gateways. Press **Test** to verify
+latency and discover models, then **Save**.
+
+- Keys are stored only in the local PostgreSQL `providers` table — never in
+  git, `.env`, or the browser.
+- Supported: Google AI Studio, Groq, OpenRouter, Cloudflare Workers AI, or any
+  OpenAI-compatible endpoint via Base URL.
+
+### 5. Translate a book
+
+**Translate** tab → drop a text-based English PDF (≤ 100 MB) → choose a page
+range → **Start Translation** → watch live page-by-page progress and failover
+events → preview the Myanmar PDF in-app → **Download** as
+`[Original_Name]_mm.pdf`. Every run is kept in **History**.
+
+## Common Commands
+
+| Task | Command |
+| :--- | :--- |
+| Build & start everything | `docker compose up -d --build` |
+| Backend logs | `docker compose logs -f backend` |
+| Stop (data persists) | `docker compose down` |
+| Backend tests | `docker compose run --no-TTY --rm backend pytest -q` |
+| Backend lint | `docker compose run --no-TTY --rm backend ruff check .` |
+| Frontend lint / type-check / build | `cd frontend && npm ci && npm run lint && npm run typecheck && npm run build` |
+| Reset all data (destructive) | `docker compose down` then delete `./data` |
+
+## Data & Persistence
+
+- `./data/postgres` — PostgreSQL data (providers, history, logs)
+- `./data/pdfs` — uploaded and translated PDFs
+- Both survive `docker compose down` / restarts; back up by copying `./data`.
+- Inspect the database with DBngin / TablePlus at `localhost:5432`
+  (credentials from `.env`).
 
 ## Git Workflow
 

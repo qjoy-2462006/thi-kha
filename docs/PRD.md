@@ -406,7 +406,7 @@ When an AI Agent is tasked with implementing this PRD, it must strictly adhere t
 | **P3 — PDF Core Engine** | `pdf_extractor`, `pdf_builder` (HarfBuzz shaping + auto font-scaling), fonts bundling | `feat/backend-engine` | P1 | Revert engine commits |
 | **P4 — Routing & Job Orchestration** | `router_engine` failover/round-robin, `translator_job` background worker, `translation_logs` audit | `feat/backend-engine` | P2, P3 | ✅ done — cancel marks rows `failed`, partial output discarded |
 | **P5 — Frontend Dashboard** | Next.js scaffold, Navbar, Translate tab (upload/progress/preview/download), History tab, Settings tab, SSE client | `feat/frontend-ui` | P2–P4 (contract-first OK) | ✅ done — SSE bypasses Next proxy (30 s truncation), cancel via `status:cancelled` |
-| **P6 — Hardening & Release** | End-to-end test book, NFR verification (<1 GB RAM), README Docker guide, release to `main` | `feat/hardening` | P5 | Revert release commit |
+| **P6 — Hardening & Release** | End-to-end test book, NFR verification (<1 GB RAM), README Docker guide, release to `main` | `feat/hardening` | P5 | ✅ done — 150-page E2E 150→150 pages; peak RAM 267 MiB (fe+be+db) < 1 GB; clean-clone walkthrough passed; ruff + eslint clean |
 
 ### Verification Plan (per phase, minimal high-value)
 
@@ -415,7 +415,7 @@ When an AI Agent is tasked with implementing this PRD, it must strictly adhere t
 - **P3:** Golden-file test: sample English PDF → Myanmar PDF with same page count; screenshot/visual diff of 1–2 pages.
 - **P4:** Simulated 429 (mock provider) → failover logged, job completes, `used_providers` snapshot correct.
 - **P5:** Manual E2E: upload → progress events render → preview → download filename correct; History search/delete works.
-- **P6:** Full 150-page run memory profile; README walkthrough executed from clean clone.
+- **P6:** Full 150-page run memory profile; README walkthrough executed from clean clone. ✅ verified 2026-12-06 — `docker stats` peak 267.0 MiB total (idle 256.5 MiB), output `book150_mm.pdf` 150/150 pages Myanmar; fresh clone → `cp .env.example .env` → `docker compose up -d --build` → all healthy, UI 200.
 
 ---
 

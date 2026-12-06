@@ -56,7 +56,11 @@ export default function HistoryPage() {
   }, [search]);
 
   useEffect(() => {
-    void load(appliedSearch, page);
+    // Defer to a microtask so no setState runs synchronously inside the
+    // effect (react-hooks/set-state-in-effect); behavior is identical.
+    queueMicrotask(() => {
+      void load(appliedSearch, page);
+    });
   }, [appliedSearch, page, load]);
 
   const confirmDelete = async () => {

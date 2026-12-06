@@ -11,8 +11,8 @@ from app.models import Provider
 from app.services import router_engine
 from app.services.model_fetcher import FetchResult, ModelFetchError
 from app.services.router_engine import (
-    AllProvidersFailed,
     COOLDOWNS,
+    AllProvidersFailed,
     ChatError,
     RouterEngine,
     RouterError,
@@ -57,7 +57,7 @@ def _patch_chat(monkeypatch, handler):
 
 async def test_failover_on_429_skips_and_cools_down_the_provider(monkeypatch):
     groq = await _add_provider("Groq", priority=1)
-    openrouter = await _add_provider("OpenRouter", priority=2)
+    _openrouter = await _add_provider("OpenRouter", priority=2)
     _patch_discovery(monkeypatch)
 
     calls: list[str] = []

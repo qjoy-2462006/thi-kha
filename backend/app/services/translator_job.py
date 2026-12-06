@@ -82,7 +82,7 @@ class EventBus:
 
 
 bus = EventBus()
-JOBS: dict[uuid.UUID, "JobHandle"] = {}
+JOBS: dict[uuid.UUID, JobHandle] = {}
 
 
 @dataclass

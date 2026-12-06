@@ -217,7 +217,6 @@ def build_pdf(
                     )
 
                 x0, y0, x1, y1 = block.bbox
-                inner_w = block.width - 2 * BOX_PADDING
                 line_h = LINE_H_FACTOR * size
                 total_h = (len(lines) * LINE_H_FACTOR + FIT_SLACK) * size
                 offset = max(0.0, (block.height - total_h) / 2)
