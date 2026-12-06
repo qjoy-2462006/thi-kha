@@ -1,0 +1,62 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-thikha}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me-local}
+      POSTGRES_DB: ${POSTGRES_DB:-thikha}
+    ports:
+      # Bound to loopback: local inspection via DBngin/TablePlus only (PRD §2).
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-5432}:5432"
+    volumes:
+      - ./data/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-thikha} -d $${POSTGRES_DB:-thikha}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-thikha}:${POSTGRES_PASSWORD:-change-me-local}@db:5432/${POSTGRES_DB:-thikha}
+    ports:
+      # Bound to loopback: local self-hosted app, not LAN-exposed (PRD §1).
+      - "127.0.0.1:${BACKEND_PORT:-8000}:8000"
+    volumes:
+      - ./data/pdfs:/app/data/pdfs
+    healthcheck:
+      # stdlib only — the slim image ships no curl.
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')",
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        # Rewrites are baked at build time (see frontend/next.config.ts).
+        BACKEND_URL: http://backend:8000
+        # SSE bypasses the proxy (browser connects to the published port).
+        NEXT_PUBLIC_SSE_BASE: http://localhost:8000
+    restart: unless-stopped
+    ports:
+      # Bound to loopback: local self-hosted app (PRD §1).
+      - "127.0.0.1:${FRONTEND_PORT:-3000}:3000"
+    depends_on:
+      backend:
+        condition: service_healthy

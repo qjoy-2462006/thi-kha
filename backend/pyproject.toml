@@ -1,0 +1,13 @@
+[tool.ruff]
+target-version = "py314"
+line-length = 88
+# Keep the ruleset high-value: real bugs (E/F), unused imports (F401),
+# import ordering (I) and modern syntax (UP) — no stylistic churn.
+lint.select = ["E", "F", "W", "I", "UP"]
+lint.ignore = [
+    "E501", # line length is handled by the formatter, not the linter
+]
+
+[tool.ruff.lint.per-file-ignores]
+# Tests use bare asserts and may shadow fixtures.
+"tests/*" = ["E731"]
