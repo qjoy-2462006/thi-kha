@@ -51,7 +51,12 @@ def _detect_target(
     name: str, base_url: str | None, account_id: str | None
 ) -> tuple[str, str | None]:
     """Return (kind, url) where kind is google|groq|openrouter|cloudflare|openai."""
-    haystack = f"{name} {base_url or ''}".lower()
+    # An explicit base URL always wins: it is the user's deliberate endpoint
+    # (proxy / OpenAI-compatible gateway) and must override name inference,
+    # even when the provider is named after a recognized service.
+    if base_url:
+        return "openai", f"{base_url.rstrip('/')}/models"
+    haystack = name.lower()
 
     if "google" in haystack or "generativelanguage" in haystack:
         return "google", GOOGLE_MODELS_URL
@@ -65,8 +70,6 @@ def _detect_target(
                 "Cloudflare Workers AI requires an Account ID in provider settings."
             )
         return "cloudflare", CLOUDFLARE_MODELS_URL.format(account_id=account_id)
-    if base_url:
-        return "openai", f"{base_url.rstrip('/')}/models"
     raise ModelFetchError(
         "Cannot determine the provider endpoint. Set a Base URL "
         "(OpenAI-compatible) or use a recognized provider name "

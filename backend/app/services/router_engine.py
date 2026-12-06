@@ -164,7 +164,11 @@ async def _mark_provider_status(provider_id: uuid.UUID, status: str) -> None:
 
 def _chat_target(c: ProviderCandidate) -> tuple[str, str]:
     """Return (kind, url) for the provider's chat-completions endpoint."""
-    haystack = f"{c.name} {c.base_url or ''}".lower()
+    # Same precedence rule as model discovery: an explicit base URL is the
+    # user's deliberate endpoint and overrides name-based inference.
+    if c.base_url:
+        return "openai", f"{c.base_url.rstrip('/')}/chat/completions"
+    haystack = c.name.lower()
     if "google" in haystack or "generativelanguage" in haystack:
         return (
             "google",
@@ -185,8 +189,6 @@ def _chat_target(c: ProviderCandidate) -> tuple[str, str]:
             "https://api.cloudflare.com/client/v4/accounts/"
             f"{c.account_id}/ai/v1/chat/completions",
         )
-    if c.base_url:
-        return "openai", f"{c.base_url.rstrip('/')}/chat/completions"
     raise ChatError(
         "Cannot determine the provider endpoint. Set a Base URL "
         "(OpenAI-compatible) or use a recognized provider name."
