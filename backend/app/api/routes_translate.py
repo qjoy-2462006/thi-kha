@@ -3,6 +3,7 @@
 import re
 import uuid
 from pathlib import Path
+from typing import Literal
 
 import pymupdf
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
@@ -27,6 +28,8 @@ router = APIRouter(prefix="/api/translate", tags=["translate"])
 
 class StartRequest(BaseModel):
     page_range: str = "all"  # "all" | "1-25" (PRD §7.2)
+    # Bundled Myanmar font family for the output PDF (PRD §5.2 font picker).
+    font: Literal["noto", "padauk"] = "noto"
 
 
 def parse_page_range(value: str, total: int) -> list[int]:
@@ -161,7 +164,7 @@ async def start_translation(
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     try:
-        await start_job(book_id, pages)
+        await start_job(book_id, pages, font=body.font if body else "noto")
     except JobConflict as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     return {"book_id": book_id, "status": STATUS_PROCESSING}

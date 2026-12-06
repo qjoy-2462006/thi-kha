@@ -149,3 +149,24 @@ def test_missing_block_index_is_reported_not_crashed(sample_pdf, tmp_path):
     import os
 
     assert os.path.exists(dst)
+
+
+def test_builder_embeds_padauk_family(sample_pdf, tmp_path):
+    """family=padauk renders with Padauk instead of the default Noto."""
+    dst = str(tmp_path / "padauk.pdf")
+    build_pdf(sample_pdf, dst, _translations(), family="padauk")
+
+    doc = pymupdf.open(dst)
+    fonts = [
+        "|".join(str(part) for part in f)
+        for page in doc
+        for f in page.get_fonts()
+    ]
+    doc.close()
+    assert any("Padauk" in f for f in fonts)
+    assert not any("NotoSansMyanmar" in f for f in fonts)
+
+
+def test_builder_rejects_unknown_family(sample_pdf, tmp_path):
+    with pytest.raises(ValueError, match="Unknown font family"):
+        build_pdf(sample_pdf, str(tmp_path / "bad.pdf"), {}, family="arial")

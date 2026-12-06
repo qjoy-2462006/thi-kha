@@ -89,6 +89,7 @@ JOBS: dict[uuid.UUID, JobHandle] = {}
 class JobHandle:
     book_id: uuid.UUID
     pages: list[int]
+    font: str = "noto"  # output font family (noto | padauk)
     cancel: asyncio.Event = field(default_factory=asyncio.Event)
     task: asyncio.Task | None = None
 
@@ -97,13 +98,15 @@ class JobHandle:
         return self.task is not None and not self.task.done()
 
 
-async def start_job(book_id: uuid.UUID, pages: list[int]) -> JobHandle:
+async def start_job(
+    book_id: uuid.UUID, pages: list[int], font: str = "noto"
+) -> JobHandle:
     """Register and spawn the job synchronously-safe (no await before the
     JOBS insert, so concurrent double-starts cannot race)."""
     existing = JOBS.get(book_id)
     if existing is not None and existing.running:
         raise JobConflict("A translation job is already running for this book.")
-    handle = JobHandle(book_id=book_id, pages=pages)
+    handle = JobHandle(book_id=book_id, pages=pages, font=font)
     JOBS[book_id] = handle
     handle.task = asyncio.create_task(run_job(handle))
     return handle
@@ -291,7 +294,9 @@ async def _run(handle: JobHandle) -> None:
                 dst.parent.mkdir(parents=True, exist_ok=True)
                 dst.unlink(missing_ok=True)
                 # Incremental rebuild → preview works mid-job (AC-3.3).
-                report = build_pdf(str(src), str(dst), translations)
+                report = build_pdf(
+                    str(src), str(dst), translations, family=handle.font
+                )
                 for warning in report.warnings:
                     bus.publish(
                         book_id,
@@ -343,7 +348,7 @@ async def _run(handle: JobHandle) -> None:
             # Range covered only non-text pages: still produce an output copy.
             dst.parent.mkdir(parents=True, exist_ok=True)
             dst.unlink(missing_ok=True)
-            build_pdf(str(src), str(dst), {})
+            build_pdf(str(src), str(dst), {}, family=handle.font)
 
         snapshot = [
             {"name": name, "model": model, "pages": format_ranges(pages_used)}
