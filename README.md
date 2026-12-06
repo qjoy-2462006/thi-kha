@@ -61,14 +61,15 @@ docker compose up -d --build
 First build takes a few minutes. Check status:
 
 ```bash
-docker compose ps          # all services healthy
+docker compose ps          # db + backend report healthy
 docker compose logs -f backend
 ```
 
 ### 3. Open the app
 
-Browse to **http://localhost:3000** — the Navbar badge turns green when the
-backend and database are reachable.
+Browse to **http://localhost:3000** — the Navbar badge shows **Ready** once
+the database and network are up *and at least one provider is active* (it
+shows *Degraded* on first run, before you add a provider).
 
 ### 4. Add an AI provider (first run)
 
