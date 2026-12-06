@@ -79,3 +79,32 @@ def _mock_fetch_success(monkeypatch):
         return FetchResult(models=["model-a", "model-b"], latency_ms=5)
 
     monkeypatch.setattr("app.api.routes_providers.fetch_models", fake_fetch)
+
+
+@pytest.fixture(autouse=True)
+def _pdf_dir(tmp_path, monkeypatch):
+    """Isolate PDF storage (uploads/translated) per test."""
+    from app.config import settings as app_settings
+
+    monkeypatch.setattr(app_settings, "pdf_dir", str(tmp_path / "pdfs"))
+    yield
+
+
+@pytest.fixture
+def make_text_pdf():
+    """Build a simple N-page text PDF: one text block per page."""
+
+    def _make(path, pages: list[str], fontsize: float = 10) -> str:
+        import pymupdf
+
+        doc = pymupdf.open()
+        for text in pages:
+            page = doc.new_page(width=595, height=842)
+            page.insert_textbox(
+                pymupdf.Rect(50, 50, 545, 400), text, fontsize=fontsize
+            )
+        doc.save(str(path))
+        doc.close()
+        return str(path)
+
+    return _make

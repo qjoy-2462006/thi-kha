@@ -404,7 +404,7 @@ When an AI Agent is tasked with implementing this PRD, it must strictly adhere t
 | **P1 — Docker & Database** | `docker-compose.yml`, PostgreSQL 16 volume + port expose, SQLAlchemy models & migrations, DBngin/TablePlus connectivity | `feat/docker-db` | P0 | `docker compose down -v` |
 | **P2 — Provider Management API** | Providers CRUD, Test Connection, auto-model discovery, priority reorder | `feat/backend-engine` | P1 | Drop `providers` rows |
 | **P3 — PDF Core Engine** | `pdf_extractor`, `pdf_builder` (HarfBuzz shaping + auto font-scaling), fonts bundling | `feat/backend-engine` | P1 | Revert engine commits |
-| **P4 — Routing & Job Orchestration** | `router_engine` failover/round-robin, `translator_job` background worker, `translation_logs` audit | `feat/backend-engine` | P2, P3 | Cancel jobs; rows marked `failed` |
+| **P4 — Routing & Job Orchestration** | `router_engine` failover/round-robin, `translator_job` background worker, `translation_logs` audit | `feat/backend-engine` | P2, P3 | ✅ done — cancel marks rows `failed`, partial output discarded |
 | **P5 — Frontend Dashboard** | Next.js scaffold, Navbar, Translate tab (upload/progress/preview/download), History tab, Settings tab, SSE client | `feat/frontend-ui` | P2–P4 (contract-first OK) | Revert frontend branch |
 | **P6 — Hardening & Release** | End-to-end test book, NFR verification (<1 GB RAM), README Docker guide, release to `main` | `feat/hardening` | P5 | Revert release commit |
 
