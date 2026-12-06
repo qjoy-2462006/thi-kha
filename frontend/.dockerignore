@@ -1,0 +1,7 @@
+# Keep the build context small and prevent host artifacts (macOS binaries,
+# stale .next) from overwriting the container's npm-installed modules.
+node_modules
+.next
+next-env.d.ts
+npm-debug.log*
+.DS_Store
