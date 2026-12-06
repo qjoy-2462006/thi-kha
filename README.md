@@ -34,7 +34,7 @@ Implementation follows the phased plan in [`docs/PRD.md`](docs/PRD.md) §11:
 | P3 | PDF core engine (extractor, Myanmar renderer, fonts) | ✅ done |
 | P4 | Routing failover + background translation job | ✅ done |
 | P5 | Next.js dashboard (Translate / History / Settings) | ✅ done |
-| P6 | Hardening, NFR verification, release | ⏳ pending |
+| P6 | Hardening, NFR verification, release | ✅ done |
 
 ## Getting Started (Docker)
 
