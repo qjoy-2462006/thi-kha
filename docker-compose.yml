@@ -29,6 +29,34 @@ services:
       - "127.0.0.1:${BACKEND_PORT:-8000}:8000"
     volumes:
       - ./data/pdfs:/app/data/pdfs
+    healthcheck:
+      # stdlib only — the slim image ships no curl.
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')",
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 12
     depends_on:
       db:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        # Rewrites are baked at build time (see frontend/next.config.ts).
+        BACKEND_URL: http://backend:8000
+        # SSE bypasses the proxy (browser connects to the published port).
+        NEXT_PUBLIC_SSE_BASE: http://localhost:8000
+    restart: unless-stopped
+    ports:
+      # Bound to loopback: local self-hosted app (PRD §1).
+      - "127.0.0.1:${FRONTEND_PORT:-3000}:3000"
+    depends_on:
+      backend:
         condition: service_healthy
