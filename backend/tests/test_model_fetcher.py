@@ -165,3 +165,39 @@ async def test_non_json_body_maps_to_error(monkeypatch):
 
     with pytest.raises(ModelFetchError, match="non-JSON response"):
         await fetch_models(name="Groq", api_key="k")
+
+
+async def test_provider_name_variations_detected(monkeypatch):
+    """Provider names with spaces/hyphens/underscores are recognized."""
+    import httpx
+
+    async def _test_name(name: str, expected_kind: str):
+        seen = {}
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            seen["url"] = str(request.url)
+            if expected_kind == "openrouter":
+                return httpx.Response(200, json={"data": [{"id": "test-model"}]})
+            elif expected_kind == "groq":
+                return httpx.Response(200, json={"data": [{"id": "test-model"}]})
+            elif expected_kind == "google":
+                return httpx.Response(200, json={"models": [{"name": "models/test-model"}]})
+            return httpx.Response(404)
+
+        _patch_client(monkeypatch, handler)
+        result = await fetch_models(name=name, api_key="test-key")
+        assert result.models == ["test-model"], f"Failed for name: {name}"
+
+    # OpenRouter variations
+    await _test_name("OpenRouter", "openrouter")
+    await _test_name("Open Router", "openrouter")
+    await _test_name("Open-Router", "openrouter")
+    await _test_name("Open_Router", "openrouter")
+    await _test_name("open router", "openrouter")
+
+    # Groq variations
+    await _test_name("Groq Cloud", "groq")
+    await _test_name("Groq-Cloud", "groq")
+
+    # Google variations - need separate test since URL differs
+    # (tested in test_google_uses_key_query_param_and_parses_model_names)

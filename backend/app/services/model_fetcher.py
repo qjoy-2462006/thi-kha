@@ -56,7 +56,7 @@ def _detect_target(
     # even when the provider is named after a recognized service.
     if base_url:
         return "openai", f"{base_url.rstrip('/')}/models"
-    haystack = name.lower()
+    haystack = name.lower().replace(" ", "").replace("-", "").replace("_", "")
 
     if "google" in haystack or "generativelanguage" in haystack:
         return "google", GOOGLE_MODELS_URL

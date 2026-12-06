@@ -167,7 +167,7 @@ def _chat_target(c: ProviderCandidate) -> tuple[str, str]:
     # user's deliberate endpoint and overrides name-based inference.
     if c.base_url:
         return "openai", f"{c.base_url.rstrip('/')}/chat/completions"
-    haystack = c.name.lower()
+    haystack = c.name.lower().replace(" ", "").replace("-", "").replace("_", "")
     if "google" in haystack or "generativelanguage" in haystack:
         return (
             "google",
