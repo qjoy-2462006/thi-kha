@@ -163,5 +163,5 @@ async def test_non_json_body_maps_to_error(monkeypatch):
         ),
     )
 
-    with pytest.raises(ModelFetchError, match="invalid JSON"):
+    with pytest.raises(ModelFetchError, match="non-JSON response"):
         await fetch_models(name="Groq", api_key="k")
