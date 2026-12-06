@@ -132,6 +132,16 @@ async def test_start_rejects_invalid_page_range(
     assert resp2.status_code == 400
 
 
+async def test_start_rejects_unknown_font(client, make_text_pdf, tmp_path):
+    """Font is whitelisted at the API boundary (PRD §5.2 font picker)."""
+    book_id = (await _upload(client, make_text_pdf, tmp_path)).json()["book_id"]
+    resp = await client.post(
+        f"/api/translate/{book_id}/start",
+        json={"page_range": "all", "font": "comic-sans"},
+    )
+    assert resp.status_code == 422
+
+
 async def test_start_conflicts_while_job_running(
     client, make_text_pdf, tmp_path
 ):

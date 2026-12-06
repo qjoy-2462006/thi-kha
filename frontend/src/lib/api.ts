@@ -162,10 +162,10 @@ export const api = {
     form.append("file", file);
     return request("/api/translate/upload", { method: "POST", body: form });
   },
-  startTranslation: (bookId: string, pageRange: string) =>
+  startTranslation: (bookId: string, pageRange: string, font: string) =>
     request<{ book_id: string; status: string }>(
       `/api/translate/${bookId}/start`,
-      jsonInit("POST", { page_range: pageRange }),
+      jsonInit("POST", { page_range: pageRange, font }),
     ),
   cancelTranslation: (bookId: string) =>
     request<{ status: string }>(`/api/translate/${bookId}/cancel`, {

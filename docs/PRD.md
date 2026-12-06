@@ -64,7 +64,7 @@ English books and documents are abundant, but Burmese readers often lack access 
 ```text
 [Browser: Next.js]
    │  1. POST /api/translate/upload  (multipart PDF)
-   │  2. POST /api/translate/{id}/start  { page_range }
+   │  2. POST /api/translate/{id}/start  { page_range, font }
    │  3. GET  /api/translate/{id}/events  (SSE: progress / failover / done)
    ▼
 [FastAPI Backend]
@@ -197,6 +197,7 @@ Designed for easy inspection and management via **DBngin** or **TablePlus**.
 1. **Translate (Home):**
    - Drag & Drop PDF Upload Zone
    - Page Range Selector (`All` or Custom, e.g., `1-25`)
+   - Font Picker (after file selection): output font `Noto Sans Myanmar` (default) or `Padauk`
    - "Start Translation" Button
    - Live Progress Bar & Provider Failover Status
    - Built-in Myanmar PDF Previewer & Download Button
@@ -316,7 +317,7 @@ Base URL: `http://localhost:8000` (backend), proxied by frontend at `/api/*`.
 | Method & Path | Body / Params | Response | Notes |
 | :--- | :--- | :--- | :--- |
 | `POST /api/translate/upload` | multipart `file` | `{book_id, total_pages}` | Saves to `data/pdfs/uploads/` |
-| `POST /api/translate/{book_id}/start` | `{page_range: "all" \| "1-25"}` | `{book_id, status:"processing"}` | Idempotent: rejects if already `processing` |
+| `POST /api/translate/{book_id}/start` | `{page_range: "all" \| "1-25", font: "noto" \| "padauk"}` | `{book_id, status:"processing"}` | Idempotent: rejects if already `processing`; unknown `font` → 422 |
 | `GET /api/translate/{book_id}/events` | — | SSE stream | Progress events (below) |
 | `POST /api/translate/{book_id}/cancel` | — | `{status:"failed"}` | Stops at block boundary |
 
