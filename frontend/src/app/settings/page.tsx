@@ -195,9 +195,13 @@ export default function SettingsPage() {
                 </div>
               </div>
 
-              {provider.models.length > 0 && (
+              {provider.models.length > 0 ? (
                 <p className="mt-2 truncate text-xs text-slate-500">
                   models: {provider.models.join(", ")}
+                </p>
+              ) : (
+                <p className="mt-2 text-xs text-slate-400">
+                  No models discovered yet — run Test or re-save the provider.
                 </p>
               )}
 

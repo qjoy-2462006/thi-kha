@@ -87,7 +87,9 @@ export default function TranslatePage() {
             if (d.status === "completed") {
               setPhase("completed");
               pushLog("info", "Translation complete.");
-            } else if (d.status === "failed") {
+            } else if (d.status === "failed" || d.status === "cancelled") {
+              // PRD §7.2: cancel arrives as status "cancelled"; the row is
+              // stored as failed, so the UI shows the same terminal state.
               setPhase("failed");
               pushLog("error", d.message ?? "Translation failed.");
             }
