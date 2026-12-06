@@ -159,6 +159,11 @@ async def fetch_models(
     try:
         payload = resp.json()
     except Exception as exc:  # noqa: BLE001
-        raise ModelFetchError("Provider returned invalid JSON.") from exc
+        # Provider returned non-JSON (e.g., HTML error page). Include status and
+        # a preview of the response body so the user can diagnose the issue.
+        preview = resp.text[:500] if resp.text else "<empty>"
+        raise ModelFetchError(
+            f"Provider returned non-JSON response (HTTP {resp.status_code}): {preview}"
+        ) from exc
 
     return FetchResult(models=_parse_models(kind, payload), latency_ms=latency_ms)
