@@ -285,7 +285,7 @@ thi-kha/
         │   └── settings/page.tsx    # Add Provider & API Key Setup view
         ├── components/
         │   ├── Navbar.tsx           # Header with Thi Kha Book Icon & status badge
-        │   ├── UploadDropzone.tsx   # PDF drag-and-drop & page range selector
+        │   ├── UploadDropzone.tsx   # PDF drag-and-drop & client-side validation
         │   ├── ProgressTracker.tsx  # Live progress bar & active provider failover status
         │   ├── PdfPreviewer.tsx     # Embedded single-pane Myanmar PDF viewer
         │   └── ProviderForm.tsx     # Dynamic provider name & API key setup modal/form
@@ -309,7 +309,7 @@ Base URL: `http://localhost:8000` (backend), proxied by frontend at `/api/*`.
 | `DELETE /api/providers/{id}` | — | `204` | Logs keep `model_used`, FK set null |
 | `POST /api/providers/{id}/test` | — | `{ok, latency_ms, models[]}` | Live key verification |
 | `GET /api/providers/{id}/models` | — | `{models: string[]}` | Auto-model discovery refresh |
-| `PUT /api/providers/reorder` | `[{id, priority}]` | `Provider[]` | Bulk priority update |
+| `PUT /api/providers/reorder` | `{"items": [{id, priority}]}` | `Provider[]` | Bulk priority update |
 
 ### 7.2 Translation
 
