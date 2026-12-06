@@ -5,7 +5,6 @@ import uuid
 from pathlib import Path
 
 import pymupdf
-import pytest
 from sqlalchemy import select
 
 from app.config import settings
@@ -221,7 +220,7 @@ async def test_cancel_abandoned_processing_job_marks_failed_and_cleans(
             .all()
         )
     assert book.status == STATUS_FAILED
-    assert any(l.status == "cancelled" for l in logs)
+    assert any(log.status == "cancelled" for log in logs)
     assert not partial.exists()  # partial output discarded
 
 

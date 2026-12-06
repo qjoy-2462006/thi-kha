@@ -1,3 +1,5 @@
 # Test-only dependencies (installed in the local dev image; P6 may split).
 pytest>=8.3,<9
 pytest-asyncio>=1.0,<2
+# Lint (P6 hardening) — run via `docker compose run --rm backend ruff check .`
+ruff>=0.9,<1

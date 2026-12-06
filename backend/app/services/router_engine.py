@@ -126,7 +126,6 @@ async def load_candidates() -> list[ProviderCandidate]:
     A DB `rate_limited`/`error` status whose in-process cool-down has expired
     (or was set by a previous server run) is lazily reset to `active`.
     """
-    now = time.monotonic()
     async with AsyncSessionLocal() as session:
         result = await session.execute(
             select(Provider)

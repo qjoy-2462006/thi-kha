@@ -20,6 +20,6 @@ class Base(DeclarativeBase):
     """Declarative base for all ORM models."""
 
 
-async def get_session() -> AsyncGenerator[AsyncSession, None]:
+async def get_session() -> AsyncGenerator[AsyncSession]:
     async with AsyncSessionLocal() as session:
         yield session

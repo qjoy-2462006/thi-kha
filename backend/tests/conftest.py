@@ -98,10 +98,10 @@ def make_text_pdf():
         import pymupdf
 
         doc = pymupdf.open()
-        for text in pages:
+        for content in pages:
             page = doc.new_page(width=595, height=842)
             page.insert_textbox(
-                pymupdf.Rect(50, 50, 545, 400), text, fontsize=fontsize
+                pymupdf.Rect(50, 50, 545, 400), content, fontsize=fontsize
             )
         doc.save(str(path))
         doc.close()

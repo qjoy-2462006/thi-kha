@@ -2,11 +2,10 @@
 
 import uuid
 
-import pytest
 from sqlalchemy import select, text
 
 from app.database import AsyncSessionLocal
-from app.models import BookHistory, Provider, TranslationLog
+from app.models import BookHistory, TranslationLog
 from app.services.model_fetcher import ModelFetchError
 
 RAW_KEY = "sk-test-1234567890abcdef"
