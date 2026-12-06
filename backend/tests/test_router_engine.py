@@ -1,6 +1,7 @@
 """Router engine tests — failover, cool-down, round-robin (AC-1.2, PRD §3.1)."""
 
 import time
+import uuid
 
 import pytest
 from sqlalchemy import select
@@ -199,3 +200,18 @@ async def test_cooled_provider_rejected_until_wait(monkeypatch):
     result = await engine.translate("hi", page=1)  # waits ~0.2 s, then succeeds
     assert result.text == "ok"
     assert a.id not in COOLDOWNS  # cleared on success
+
+
+def test_chat_target_base_url_overrides_recognized_name():
+    """Regression: custom endpoint wins for chat too (mirrors discovery fix)."""
+    c = router_engine.ProviderCandidate(
+        id=uuid.uuid4(),
+        name="Groq",
+        api_key="k",
+        base_url="http://gateway.local:9999",
+        account_id=None,
+        priority=1,
+    )
+    kind, url = router_engine._chat_target(c)
+    assert kind == "openai"
+    assert url == "http://gateway.local:9999/chat/completions"
