@@ -374,3 +374,51 @@ def test_format_ranges_compresses_gaps():
     assert format_ranges([5]) == "5"
     assert format_ranges([]) == ""
     assert format_ranges([3, 1, 2]) == "1-3"  # unordered input
+
+
+async def test_font_padauk_flows_into_output_pdf(
+    client, make_text_pdf, tmp_path, monkeypatch
+):
+    """start(font=padauk) → job → build_pdf embeds Padauk in the output."""
+    await _add_provider("Groq", priority=1)
+
+    async def fake_chat(c, *, system, user, timeout):
+        return "မြန်မာစာသား ဘာသာပြန်ချက်။"
+
+    _patch_router(monkeypatch, fake_chat)
+
+    src = make_text_pdf(
+        tmp_path / "src.pdf", ["Font selection test page. " * 6]
+    )
+    resp = await client.post(
+        "/api/translate/upload",
+        files={
+            "file": ("fontbook.pdf", Path(src).read_bytes(), "application/pdf")
+        },
+    )
+    assert resp.status_code == 201
+    book_id = uuid.UUID(str(resp.json()["book_id"]))
+
+    start = await client.post(
+        f"/api/translate/{book_id}/start",
+        json={"page_range": "all", "font": "padauk"},
+    )
+    assert start.status_code == 200
+
+    async def completed():
+        book = await _get_book(book_id)
+        return book is not None and book.status == STATUS_COMPLETED
+
+    await _wait_for(completed)
+
+    book = await _get_book(book_id)
+    out = Path(settings.pdf_dir) / book.file_path
+    doc = pymupdf.open(out)
+    fonts = [
+        "|".join(str(part) for part in f)
+        for page in doc
+        for f in page.get_fonts()
+    ]
+    doc.close()
+    assert any("Padauk" in f for f in fonts)
+    assert not any("NotoSansMyanmar" in f for f in fonts)

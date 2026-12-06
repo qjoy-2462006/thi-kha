@@ -28,6 +28,7 @@ export default function TranslatePage() {
   const [phase, setPhase] = useState<Phase>("idle");
   const [file, setFile] = useState<File | null>(null);
   const [pageRange, setPageRange] = useState("all");
+  const [font, setFont] = useState("noto");
   const [rangeError, setRangeError] = useState<string | null>(null);
   const [bookId, setBookId] = useState<string | null>(null);
   const [translatedName, setTranslatedName] = useState<string | undefined>();
@@ -135,7 +136,7 @@ export default function TranslatePage() {
         active_provider: null,
         model: null,
       });
-      await api.startTranslation(uploaded.book_id, range);
+      await api.startTranslation(uploaded.book_id, range, font);
       setLogs([]);
       setPreviewVersion(0);
       setCancelling(false); // entering running: drop any stale cancel flag
@@ -150,7 +151,7 @@ export default function TranslatePage() {
     if (!bookId) return;
     setError(null);
     try {
-      await api.startTranslation(bookId, pageRange.trim() || "all");
+      await api.startTranslation(bookId, pageRange.trim() || "all", font);
       setLogs([]);
       setProgress(null);
       setPreviewVersion(0);
@@ -241,6 +242,20 @@ export default function TranslatePage() {
                 className="w-40 rounded-md border border-slate-300 px-3 py-1.5 font-normal text-slate-900 focus:border-blue-500 focus:outline-none"
               />
             </label>
+            {file && (
+              <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
+                Font
+                <select
+                  value={font}
+                  onChange={(e) => setFont(e.target.value)}
+                  disabled={phase === "uploading"}
+                  className="w-48 rounded-md border border-slate-300 bg-white px-3 py-1.5 font-normal text-slate-900 focus:border-blue-500 focus:outline-none"
+                >
+                  <option value="noto">Noto Sans Myanmar</option>
+                  <option value="padauk">Padauk</option>
+                </select>
+              </label>
+            )}
             <button
               type="button"
               onClick={start}

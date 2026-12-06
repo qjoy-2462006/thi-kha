@@ -1,4 +1,4 @@
-# Thi Kha (သီချင်းခ)
+# Thi Kha
 
 **English PDF books → Myanmar Unicode PDFs, layout preserved, powered by free AI APIs.**
 
@@ -7,6 +7,7 @@ Thi Kha is a local, self-hosted web application that translates text-based Engli
 ## Features (MVP)
 
 - **Layout-preserving translation** — bounding boxes, fonts, images, and vectors extracted via PyMuPDF; Myanmar text rendered with HarfBuzz shaping and auto font-scaling.
+- **Font choice** — pick the output font after dropping your PDF: **Noto Sans Myanmar** or **Padauk** (both bundled, SIL OFL).
 - **Multi-provider routing** — add API keys in Settings; automatic model discovery, priority ordering, round-robin, and seamless 429 failover mid-book.
 - **Live progress** — page-by-page SSE progress stream, active-provider badge, failover event log.
 - **Built-in preview** — read the translated Myanmar PDF inside the app; download as `[Original_File_Name]_mm.pdf`.
