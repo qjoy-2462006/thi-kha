@@ -104,6 +104,23 @@ async def test_custom_base_url_builds_openai_compatible_models_endpoint(
     assert result.models == ["local-model"]
 
 
+async def test_base_url_overrides_recognized_provider_name(monkeypatch):
+    """Regression: an explicit endpoint wins even for names like 'Groq'."""
+    seen = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen["url"] = str(request.url)
+        return httpx.Response(200, json={"data": [{"id": "proxy-model"}]})
+
+    _patch_client(monkeypatch, handler)
+    result = await fetch_models(
+        name="Groq", api_key="g-key", base_url="http://gateway.local:9999"
+    )
+
+    assert seen["url"] == "http://gateway.local:9999/models"
+    assert result.models == ["proxy-model"]
+
+
 async def test_unrecognized_provider_without_base_url_is_rejected():
     with pytest.raises(ModelFetchError, match="Cannot determine"):
         await fetch_models(name="Mystery Service", api_key="k")
