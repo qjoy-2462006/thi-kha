@@ -20,6 +20,9 @@ class Settings(BaseSettings):
     provider_timeout_seconds: int = 60
     provider_max_retries: int = 3
 
+    # PDF storage root (uploads/ + translated/ subdirectories, PRD §6)
+    pdf_dir: str = "data/pdfs"
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
