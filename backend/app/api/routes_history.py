@@ -129,11 +129,15 @@ async def delete_history(
         if handle.task is not None:
             try:
                 await asyncio.wait_for(handle.task, timeout=2.0)
-            except (asyncio.TimeoutError, CancelledJob):
+            except (TimeoutError, CancelledJob):
                 pass
 
     _source_path(book).unlink(missing_ok=True)
-    _translated_path(book).unlink(missing_ok=True)
+    translated = _translated_path(book)
+    translated.unlink(missing_ok=True)
+    # In-progress rebuild temp (see `_rebuild_output`) — never serve it, and
+    # don't leak it on disk after the row is gone.
+    translated.with_name(translated.name + ".tmp").unlink(missing_ok=True)
     await session.delete(book)
     await session.commit()
     return Response(status_code=204)

@@ -16,6 +16,7 @@ output file is discarded and the row is marked `failed` (PRD §3.3).
 import asyncio
 import json
 import re
+import shutil
 import time
 import uuid
 from collections import defaultdict
@@ -26,7 +27,7 @@ from app.config import settings
 from app.database import AsyncSessionLocal
 from app.models import BookHistory, TranslationLog
 from app.models.book import STATUS_COMPLETED, STATUS_FAILED, STATUS_PROCESSING
-from app.services.pdf_builder import build_pdf
+from app.services.pdf_builder import BuildReport, build_pdf
 from app.services.pdf_extractor import extract_document
 from app.services.router_engine import (
     AllProvidersFailed,
@@ -145,6 +146,30 @@ def format_ranges(pages) -> str:
     return ",".join(out)
 
 
+def _rebuild_output(
+    src: Path,
+    dst: Path,
+    translations: dict[int, dict[int, str]],
+    font: str,
+) -> BuildReport:
+    """Atomically write the current translation state to `dst`.
+
+    Builds into a sibling temp file and swaps it in with `Path.replace`, so a
+    concurrent preview/download request never observes a missing or
+    half-written PDF (AC-3.3 mid-job preview, AC-4.3 no broken stream).
+    """
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dst.with_name(dst.name + ".tmp")
+    tmp.unlink(missing_ok=True)  # stale temp from a crashed run
+    try:
+        report = build_pdf(str(src), str(tmp), translations, family=font)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
+    tmp.replace(dst)
+    return report
+
+
 async def _record_failover(book_id: uuid.UUID, f: FailoverEvent) -> None:
     """Audit row + real-time SSE (PRD §3.1, AC-1.2)."""
     async with AsyncSessionLocal() as session:
@@ -209,6 +234,11 @@ async def _finalize_failed(book_id: uuid.UUID, dst: Path | None, message: str) -
                 )
             )
             await session.commit()
+    if dst is not None:
+        # Failed → discard output: the UI promises "partial output was
+        # discarded" and history serves previews only for non-failed books,
+        # so a kept file would be invisible dead weight on disk.
+        dst.unlink(missing_ok=True)
     bus.publish(book_id, "error", {"message": message})
     bus.publish(book_id, "status", {"status": "failed", "message": message})
 
@@ -234,6 +264,21 @@ async def _run(handle: JobHandle) -> None:
 
         if not src.exists():
             raise JobError("Source file is missing — re-upload the PDF.")
+        # Seed the output with a copy of the source: preview/download must
+        # never 404 while the job runs, even before the first page produces
+        # translations (AC-3.3; fixes `preview?v=1` 404 when the opening
+        # pages contain no translatable text and build_pdf never ran).
+        # Copied to a temp file first — a copy in flight is not atomic, and
+        # the iframe may request the preview the moment the job starts.
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        seed_tmp = dst.with_name(dst.name + ".tmp")
+        seed_tmp.unlink(missing_ok=True)  # stale temp from a crashed run
+        try:
+            shutil.copyfile(src, seed_tmp)
+        except BaseException:
+            seed_tmp.unlink(missing_ok=True)
+            raise
+        seed_tmp.replace(dst)
         pages = extract_document(str(src))
 
         engine = await RouterEngine.build()
@@ -291,12 +336,8 @@ async def _run(handle: JobHandle) -> None:
             finished += 1
             if page_trans:
                 translations[page_no] = page_trans
-                dst.parent.mkdir(parents=True, exist_ok=True)
-                dst.unlink(missing_ok=True)
                 # Incremental rebuild → preview works mid-job (AC-3.3).
-                report = build_pdf(
-                    str(src), str(dst), translations, family=handle.font
-                )
+                report = _rebuild_output(src, dst, translations, handle.font)
                 for warning in report.warnings:
                     bus.publish(
                         book_id,
@@ -343,12 +384,6 @@ async def _run(handle: JobHandle) -> None:
                     **active,
                 },
             )
-
-        if not translations:
-            # Range covered only non-text pages: still produce an output copy.
-            dst.parent.mkdir(parents=True, exist_ok=True)
-            dst.unlink(missing_ok=True)
-            build_pdf(str(src), str(dst), {}, family=handle.font)
 
         snapshot = [
             {"name": name, "model": model, "pages": format_ranges(pages_used)}
