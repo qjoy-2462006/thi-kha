@@ -325,6 +325,145 @@ async def test_preview_serves_partial_output_while_job_runs(
     assert (await client.get(f"/api/history/{book_id}/preview")).status_code == 200
 
 
+async def test_preview_never_404s_when_first_page_has_no_text(
+    client, make_text_pdf, tmp_path, monkeypatch
+):
+    """Regression: cover page with no Latin text produced no translation, so
+    build_pdf never ran — yet `page_done` still bumped the frontend's preview
+    version and `preview?v=1` 404'd ("Translated file not found.").
+
+    The job now seeds the output file at start, so the first `page_done`
+    always has a file behind it (AC-3.3 mid-job preview).
+    """
+    await _add_provider("OpenRouter", priority=1)
+    release = asyncio.Event()
+    calls = {"n": 0}
+
+    async def fake_chat(c, *, system, user, timeout):
+        calls["n"] += 1
+        if calls["n"] == 1:  # first *translatable* block = page 2 (cover has none)
+            await release.wait()
+        return f"မြန်မာ {user[:10]}"
+
+    _patch_router(monkeypatch, fake_chat)
+
+    src = make_text_pdf(
+        tmp_path / "src.pdf",
+        ["1234 5678 9012 3456 " * 5, "Page two English content. " * 8],
+    )
+    resp = await client.post(
+        "/api/translate/upload",
+        files={"file": ("coverbook.pdf", Path(src).read_bytes(), "application/pdf")},
+    )
+    book_id = uuid.UUID(str(resp.json()["book_id"]))
+    await client.post(f"/api/translate/{book_id}/start", json={"page_range": "all"})
+
+    async def page1_done():
+        book = await _get_book(book_id)
+        return book is not None and book.completed_pages >= 1
+
+    await _wait_for(page1_done)  # cover page done; job blocked on page 2
+
+    preview = await client.get(f"/api/history/{book_id}/preview?v=1")
+    assert preview.status_code == 200  # was 404 before the seed fix
+    assert preview.content[:5] == b"%PDF-"
+
+    release.set()
+
+    async def completed():
+        book = await _get_book(book_id)
+        return book is not None and book.status == STATUS_COMPLETED
+
+    await _wait_for(completed)
+    assert (await client.get(f"/api/history/{book_id}/preview")).status_code == 200
+
+    # No build/seed temp files left behind in the translated directory.
+    translated_dir = Path(settings.pdf_dir) / "translated"
+    assert not list(translated_dir.glob("*.tmp"))
+
+
+async def test_failed_job_discards_output_file(
+    client, make_text_pdf, tmp_path, monkeypatch
+):
+    """Provider exhaustion → failed row AND no orphaned output on disk
+    (matches the UI's "partial output was discarded" promise)."""
+    await _add_provider("Groq", priority=1)
+
+    async def always_429(c, *, system, user, timeout):
+        raise ChatError("Rate limited (HTTP 429).", status_code=429)
+
+    _patch_router(monkeypatch, always_429)
+
+    src = make_text_pdf(tmp_path / "src.pdf", ["English text for the book."])
+    resp = await client.post(
+        "/api/translate/upload",
+        files={"file": ("failbook.pdf", Path(src).read_bytes(), "application/pdf")},
+    )
+    book_id = uuid.UUID(str(resp.json()["book_id"]))
+    await client.post(f"/api/translate/{book_id}/start", json={"page_range": "all"})
+
+    async def failed():
+        book = await _get_book(book_id)
+        return book is not None and book.status == STATUS_FAILED
+
+    await _wait_for(failed)
+
+    book = await _get_book(book_id)
+    assert not (Path(settings.pdf_dir) / book.file_path).exists()
+
+
+async def test_startup_recovery_fails_orphaned_processing_rows():
+    """PRD §5.7: after a restart no worker owns `processing` rows → failed."""
+    from app.main import recover_orphaned_jobs
+
+    async with AsyncSessionLocal() as session:
+        orphan = BookHistory(
+            original_filename="orphan.pdf",
+            translated_filename="orphan_mm.pdf",
+            file_path="translated/orphan_mm.pdf",
+            total_pages=10,
+            completed_pages=3,
+            status="processing",
+        )
+        done = BookHistory(
+            original_filename="done.pdf",
+            translated_filename="done_mm.pdf",
+            file_path="translated/done_mm.pdf",
+            total_pages=2,
+            completed_pages=2,
+            status=STATUS_COMPLETED,
+        )
+        session.add_all([orphan, done])
+        await session.commit()
+        orphan_id, done_id = orphan.id, done.id
+
+    # Orphaned partial output on disk must be discarded with the row.
+    leftover = Path(settings.pdf_dir) / "translated/orphan_mm.pdf"
+    leftover.parent.mkdir(parents=True, exist_ok=True)
+    leftover.write_bytes(b"partial")
+    done_file = Path(settings.pdf_dir) / "translated/done_mm.pdf"
+    done_file.write_bytes(b"complete")
+
+    assert await recover_orphaned_jobs() == 1
+
+    assert (await _get_book(orphan_id)).status == STATUS_FAILED
+    assert (await _get_book(done_id)).status == STATUS_COMPLETED
+    assert not leftover.exists()  # partial output discarded (PRD §3.3)
+    assert done_file.exists()  # completed book untouched
+
+
+async def test_startup_recovery_never_blocks_startup(monkeypatch):
+    """DB outage at boot → recovery retries then gives up quietly; the API
+    still starts (health reports db:down) instead of crash-looping."""
+    from app import main as app_main
+
+    async def boom():
+        raise RuntimeError("database unreachable")
+
+    monkeypatch.setattr(app_main, "recover_orphaned_jobs", boom)
+    await app_main._recover_orphaned_jobs_bounded(attempts=2)  # must not raise
+
+
 async def test_job_fails_when_all_providers_429_mid_translation(
     client, make_text_pdf, tmp_path, monkeypatch
 ):
