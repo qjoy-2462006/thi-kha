@@ -63,42 +63,59 @@ async def upload_pdf(
     file: UploadFile = File(...),
     session: AsyncSession = Depends(get_session),
 ) -> dict:
-    """Validate, extract-count, and store the upload (PRD §3.2, §7.2)."""
+    """Validate, extract-count, and store the upload (PRD §3.2, §7.2).
+
+    Streams directly to disk to avoid holding large PDFs in memory.
+    """
+    import tempfile
+    import shutil
+
     name = _sanitize_filename(file.filename)
-    # Stream in chunks so an oversized upload never fully lands in RAM
-    # (size check must happen DURING the read, not after).
     limit = settings.max_upload_mb * 1024 * 1024
-    chunks: list[bytes] = []
+
+    # Write to temp file while checking size
     size = 0
-    while True:
-        chunk = await file.read(1024 * 1024)
-        if not chunk:
-            break
-        size += len(chunk)
-        if size > limit:
-            raise HTTPException(
-                status_code=400,
-                detail=f"File exceeds the {settings.max_upload_mb} MB limit.",
-            )
-        chunks.append(chunk)
-    data = b"".join(chunks)
-    if not data.startswith(b"%PDF"):
+    pdf_header = b""
+    with tempfile.NamedTemporaryFile(delete=False, suffix=".pdf") as tmp:
+        tmp_path = Path(tmp.name)
+        while True:
+            chunk = await file.read(1024 * 1024)
+            if not chunk:
+                break
+            size += len(chunk)
+            if size > limit:
+                tmp_path.unlink(missing_ok=True)
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"File exceeds the {settings.max_upload_mb} MB limit.",
+                )
+            if len(pdf_header) < 5:
+                pdf_header += chunk[:5 - len(pdf_header)]
+            tmp.write(chunk)
+
+    if not pdf_header.startswith(b"%PDF"):
+        tmp_path.unlink(missing_ok=True)
         raise HTTPException(
             status_code=400, detail="Only text-based PDF files are supported."
         )
+
+    # Validate PDF from disk (no full file in memory)
     try:
-        with pymupdf.open(stream=data, filetype="pdf") as doc:
+        with pymupdf.open(str(tmp_path)) as doc:
             total = doc.page_count
             if total == 0:
+                tmp_path.unlink(missing_ok=True)
                 raise HTTPException(status_code=400, detail="The PDF has no pages.")
             has_text = any(page.get_text().strip() for page in doc)
     except HTTPException:
         raise
     except Exception as exc:  # noqa: BLE001 — corrupt file → user-safe 400
+        tmp_path.unlink(missing_ok=True)
         raise HTTPException(
             status_code=400, detail="The file is not a valid PDF."
         ) from exc
     if not has_text:
+        tmp_path.unlink(missing_ok=True)
         raise HTTPException(
             status_code=400,
             detail=(
@@ -112,7 +129,8 @@ async def upload_pdf(
     translated_name = f"{stem}_mm.pdf"  # AC-3.4 download filename
     upload_dir = _data_dir() / "uploads"
     upload_dir.mkdir(parents=True, exist_ok=True)
-    (upload_dir / f"{book_id}_{name}").write_bytes(data)
+    dest_path = upload_dir / f"{book_id}_{name}"
+    shutil.move(str(tmp_path), str(dest_path))
 
     book = BookHistory(
         id=book_id,

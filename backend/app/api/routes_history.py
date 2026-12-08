@@ -1,5 +1,6 @@
 """History endpoints: list/search, preview, download, delete (PRD §7.3, §3.4)."""
 
+import asyncio
 import uuid
 from pathlib import Path
 
@@ -110,8 +111,27 @@ async def download_history(
 async def delete_history(
     book_id: uuid.UUID, session: AsyncSession = Depends(get_session)
 ) -> Response:
-    """Remove files first, DB row last (PRD §3.4: row is source of truth)."""
+    """Remove files first, DB row last (PRD §3.4: row is source of truth).
+
+    If a translation job is running for this book, cancel it first to avoid
+    orphaned output files (PRD §3.3: partial output discarded on cancel).
+    """
+    from app.services.translator_job import JOBS, CancelledJob
+
     book = await _get_book(book_id, session)
+
+    # Check for active translation job
+    handle = JOBS.get(book_id)
+    if handle is not None and handle.running:
+        # Cancel the job — it will clean up its partial output
+        handle.cancel.set()
+        # Wait briefly for cancellation to process
+        if handle.task is not None:
+            try:
+                await asyncio.wait_for(handle.task, timeout=2.0)
+            except (asyncio.TimeoutError, CancelledJob):
+                pass
+
     _source_path(book).unlink(missing_ok=True)
     _translated_path(book).unlink(missing_ok=True)
     await session.delete(book)

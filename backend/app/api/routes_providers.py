@@ -165,6 +165,9 @@ async def test_provider(
         )
 
     provider.status = STATUS_ACTIVE
+    # Clear any in-memory cooldown so router can use this provider immediately
+    from app.services.router_engine import COOLDOWNS
+    COOLDOWNS.pop(provider_id, None)
     await session.commit()
     return ProviderTestResponse(
         ok=True,
