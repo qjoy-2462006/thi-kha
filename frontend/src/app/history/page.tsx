@@ -132,9 +132,10 @@ export default function HistoryPage() {
                 >
                   {book.status}
                 </span>
-                {/* A failed book's partial output was discarded — no file to
-                    serve (404); download only exists once completed. */}
-                {book.status !== "failed" && (
+                {/* Preview only exists once translated output does: a failed
+                    book's partial output was discarded, and a book with 0
+                    completed pages has no output file yet (404). */}
+                {book.status !== "failed" && book.completed_pages > 0 && (
                   <a
                     href={previewUrl(book.id)}
                     target="_blank"
