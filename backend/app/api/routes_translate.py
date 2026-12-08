@@ -67,8 +67,8 @@ async def upload_pdf(
 
     Streams directly to disk to avoid holding large PDFs in memory.
     """
-    import tempfile
     import shutil
+    import tempfile
 
     name = _sanitize_filename(file.filename)
     limit = settings.max_upload_mb * 1024 * 1024
