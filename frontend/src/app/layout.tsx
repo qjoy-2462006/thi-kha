@@ -5,7 +5,14 @@ import Navbar from "@/components/Navbar";
 export const metadata: Metadata = {
   title: "Thi Kha",
   description: "Translate English PDFs into Myanmar Unicode PDFs, layout intact.",
-  icons: { icon: "/book-icon.svg" },
+  manifest: "/site.webmanifest",
+  icons: {
+    icon: [
+      { url: "/book-icon.svg", type: "image/svg+xml" },
+      { url: "/favicon.ico", sizes: "48x48" },
+    ],
+    apple: "/apple-touch-icon-180.png",
+  },
 };
 
 export default function RootLayout({
