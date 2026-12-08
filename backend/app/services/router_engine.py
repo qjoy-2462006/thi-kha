@@ -101,13 +101,31 @@ class BlockTranslation:
     failovers: list[FailoverEvent] = field(default_factory=list)
 
 
-def choose_model(models: Iterable[str]) -> str | None:
-    """Pick a chat model automatically: free tier > instruct/chat > first."""
+def choose_model(models: Iterable[str], provider_name: str = "") -> str | None:
+    """Pick a chat model automatically: free tier > instruct/chat > provider-specific > first."""
     pool = sorted({m for m in models if m})
     if not pool:
         return None
     free = [m for m in pool if "free" in m.lower()]
     pool = free or pool
+
+    haystack = provider_name.lower().replace(" ", "").replace("-", "").replace("_", "")
+    if "google" in haystack or "generativelanguage" in haystack:
+        # Prefer Gemini models for Google AI Studio
+        gemini = [m for m in pool if "gemini" in m.lower()]
+        if gemini:
+            return sorted(gemini)[0]
+    if "openrouter" in haystack:
+        # Prefer free models on OpenRouter
+        free_or = [m for m in pool if "free" in m.lower() or ":free" in m.lower()]
+        if free_or:
+            return sorted(free_or)[0]
+    if "cloudflare" in haystack or "workers" in haystack:
+        # Prefer instruct/chat models for Cloudflare Workers AI
+        instruct = [m for m in pool if any(k in m.lower() for k in ("instruct", "chat", "llama", "mistral"))]
+        if instruct:
+            return sorted(instruct)[0]
+
     preferred = [
         m
         for m in pool
@@ -307,7 +325,7 @@ class RouterEngine:
                 )
             except ModelFetchError as exc:
                 return c, None, exc.message
-            return c, choose_model(result.models), "no models available"
+            return c, choose_model(result.models, c.name), "no models available"
 
         results = await asyncio.gather(*(discover(c) for c in candidates))
         usable: list[ProviderCandidate] = []
