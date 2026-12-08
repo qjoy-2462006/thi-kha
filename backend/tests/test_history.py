@@ -78,6 +78,9 @@ async def test_preview_and_download_then_404_after_delete(
 
     dst_path.parent.mkdir(parents=True, exist_ok=True)
     dst_path.write_bytes(b"%PDF-1.4 fake")
+    # Crash leftover from an in-progress rebuild must not survive delete.
+    stale_tmp = dst_path.with_name(dst_path.name + ".tmp")
+    stale_tmp.write_bytes(b"half-built")
 
     preview = await client.get(f"/api/history/{book_id}/preview")
     assert preview.status_code == 200
@@ -95,6 +98,7 @@ async def test_preview_and_download_then_404_after_delete(
     assert delete.status_code == 204
     assert not src_path.exists()
     assert not dst_path.exists()
+    assert not stale_tmp.exists()  # rebuild temp cleaned up too
 
     assert (await client.get(f"/api/history/{book_id}")).status_code == 404
     assert (await client.get(f"/api/history/{book_id}/preview")).status_code == 404
