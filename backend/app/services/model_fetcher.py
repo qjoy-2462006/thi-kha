@@ -5,6 +5,8 @@ Supported endpoints:
 - Groq               GET https://api.groq.com/openai/v1/models (Bearer)
 - OpenRouter         GET https://openrouter.ai/api/v1/models   (Bearer)
 - Cloudflare Workers GET https://api.cloudflare.com/client/v4/accounts/{id}/ai/models/search (Bearer)
+- DeepSeek           GET https://api.deepseek.com/v1/models    (Bearer, OpenAI-compatible)
+- Hugging Face       GET https://huggingface.co/api/models     (Bearer, HF Hub API)
 - Custom base_url    GET {base_url}/models                     (OpenAI-compatible, Bearer)
 """
 
@@ -20,6 +22,8 @@ OPENROUTER_MODELS_URL = "https://openrouter.ai/api/v1/models"
 CLOUDFLARE_MODELS_URL = (
     "https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/models/search"
 )
+DEEPSEEK_MODELS_URL = "https://api.deepseek.com/v1/models"
+HUGGINGFACE_MODELS_URL = "https://huggingface.co/api/models"
 
 DEFAULT_TIMEOUT = 15.0
 
@@ -50,7 +54,7 @@ class FetchResult:
 def _detect_target(
     name: str, base_url: str | None, account_id: str | None
 ) -> tuple[str, str | None]:
-    """Return (kind, url) where kind is google|groq|openrouter|cloudflare|openai."""
+    """Return (kind, url) where kind is google|groq|openrouter|cloudflare|deepseek|huggingface|openai."""
     # An explicit base URL always wins: it is the user's deliberate endpoint
     # (proxy / OpenAI-compatible gateway) and must override name inference,
     # even when the provider is named after a recognized service.
@@ -64,6 +68,10 @@ def _detect_target(
         return "groq", GROQ_MODELS_URL
     if "openrouter" in haystack:
         return "openrouter", OPENROUTER_MODELS_URL
+    if "deepseek" in haystack:
+        return "deepseek", DEEPSEEK_MODELS_URL
+    if "huggingface" in haystack or "hf" == haystack:
+        return "huggingface", HUGGINGFACE_MODELS_URL
     if "cloudflare" in haystack or "workers" in haystack:
         if not account_id:
             raise ModelFetchError(
@@ -73,7 +81,7 @@ def _detect_target(
     raise ModelFetchError(
         "Cannot determine the provider endpoint. Set a Base URL "
         "(OpenAI-compatible) or use a recognized provider name "
-        "(Google AI Studio, Groq, OpenRouter, Cloudflare Workers AI)."
+        "(Google AI Studio, Groq, OpenRouter, DeepSeek, Hugging Face, Cloudflare Workers AI)."
     )
 
 
@@ -101,7 +109,26 @@ def _parse_models(kind: str, payload: Any) -> list[str]:
                 if isinstance(m, dict) and m.get("id")
             }
         )
-    # OpenAI-compatible: {"data": [{"id": ...}, ...]}
+    if kind == "deepseek":
+        # DeepSeek uses OpenAI-compatible format: {"data": [{"id": ...}, ...]}
+        raw = payload.get("data") if isinstance(payload, dict) else None
+        if not isinstance(raw, list):
+            return []
+        return sorted(
+            {str(m.get("id", "")) for m in raw if isinstance(m, dict) and m.get("id")}
+        )
+    if kind == "huggingface":
+        # Hugging Face Hub API returns a list of model objects
+        if not isinstance(payload, list):
+            return []
+        return sorted(
+            {
+                str(m.get("modelId", ""))
+                for m in payload
+                if isinstance(m, dict) and m.get("modelId")
+            }
+        )
+    # OpenAI-compatible: {"data": [{"id": ...}, ...]} (Groq, OpenRouter, custom)
     raw = payload.get("data") if isinstance(payload, dict) else None
     if not isinstance(raw, list):
         return []

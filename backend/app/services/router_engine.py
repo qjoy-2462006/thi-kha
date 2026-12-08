@@ -120,6 +120,16 @@ def choose_model(models: Iterable[str], provider_name: str = "") -> str | None:
         free_or = [m for m in pool if "free" in m.lower() or ":free" in m.lower()]
         if free_or:
             return sorted(free_or)[0]
+    if "deepseek" in haystack:
+        # Prefer chat models for DeepSeek (deepseek-chat, deepseek-coder)
+        deepseek_chat = [m for m in pool if "chat" in m.lower() or "coder" in m.lower()]
+        if deepseek_chat:
+            return sorted(deepseek_chat)[0]
+    if "huggingface" in haystack or "hf" == haystack:
+        # Prefer instruct/chat models for Hugging Face
+        instruct = [m for m in pool if any(k in m.lower() for k in ("instruct", "chat", "llama", "mistral", "zephyr", "falcon"))]
+        if instruct:
+            return sorted(instruct)[0]
     if "cloudflare" in haystack or "workers" in haystack:
         # Prefer instruct/chat models for Cloudflare Workers AI
         instruct = [m for m in pool if any(k in m.lower() for k in ("instruct", "chat", "llama", "mistral"))]
@@ -196,6 +206,10 @@ def _chat_target(c: ProviderCandidate) -> tuple[str, str]:
         return "groq", "https://api.groq.com/openai/v1/chat/completions"
     if "openrouter" in haystack:
         return "openrouter", "https://openrouter.ai/api/v1/chat/completions"
+    if "deepseek" in haystack:
+        return "deepseek", "https://api.deepseek.com/v1/chat/completions"
+    if "huggingface" in haystack or "hf" == haystack:
+        return "huggingface", "https://api-inference.huggingface.co/models/"
     if "cloudflare" in haystack or "workers" in haystack:
         if not c.account_id:
             raise ChatError(
@@ -232,7 +246,26 @@ async def chat_completion(
             "contents": [{"role": "user", "parts": [{"text": user}]}],
             "generationConfig": {"temperature": 0.2},
         }
+    elif kind == "huggingface":
+        # Hugging Face Inference API: POST /models/{model} with inputs/parameters
+        headers = {
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {c.api_key}",
+        }
+        # Combine system + user for HF inference API
+        combined_prompt = f"{system}\n\nUser: {user}\n\nAssistant:"
+        body = {
+            "inputs": combined_prompt,
+            "parameters": {
+                "temperature": 0.2,
+                "max_new_tokens": 4000,
+                "return_full_text": False,
+            },
+        }
+        # Append model to URL for HF inference API
+        url = f"{url.rstrip('/')}{c.model}"
     else:
+        # OpenAI-compatible: Groq, OpenRouter, DeepSeek, custom
         headers = {
             "Content-Type": "application/json",
             "Authorization": f"Bearer {c.api_key}",
@@ -283,7 +316,19 @@ async def chat_completion(
             text = "".join(str(p.get("text", "")) for p in parts)
         except (KeyError, IndexError, TypeError) as exc:
             raise ChatError("Provider returned an unexpected response shape.") from exc
+    elif kind == "huggingface":
+        # HF Inference API returns: [{"generated_text": "..."}] or {"generated_text": "..."}
+        try:
+            if isinstance(payload, list) and payload:
+                text = payload[0].get("generated_text", "")
+            elif isinstance(payload, dict):
+                text = payload.get("generated_text", "")
+            else:
+                raise ChatError("Provider returned an unexpected response shape.")
+        except (KeyError, IndexError, TypeError) as exc:
+            raise ChatError("Provider returned an unexpected response shape.") from exc
     else:
+        # OpenAI-compatible: Groq, OpenRouter, DeepSeek, custom
         try:
             text = payload["choices"][0]["message"]["content"]
         except (KeyError, IndexError, TypeError) as exc:

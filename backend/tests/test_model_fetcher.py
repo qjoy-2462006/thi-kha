@@ -201,3 +201,71 @@ async def test_provider_name_variations_detected(monkeypatch):
 
     # Google variations - need separate test since URL differs
     # (tested in test_google_uses_key_query_param_and_parses_model_names)
+
+
+async def test_deepseek_uses_bearer_and_parses_openai_format(monkeypatch):
+    """DeepSeek uses OpenAI-compatible API with Bearer auth."""
+    seen = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen["auth"] = request.headers.get("authorization")
+        seen["host"] = request.url.host
+        return httpx.Response(200, json={"data": [{"id": "deepseek-chat"}, {"id": "deepseek-coder"}]})
+
+    _patch_client(monkeypatch, handler)
+    result = await fetch_models(name="DeepSeek", api_key="ds-key")
+
+    assert seen["auth"] == "Bearer ds-key"
+    assert seen["host"] == "api.deepseek.com"
+    assert result.models == ["deepseek-chat", "deepseek-coder"]
+
+
+async def test_huggingface_uses_bearer_and_parses_hf_format(monkeypatch):
+    """Hugging Face uses Hub API with Bearer auth."""
+    seen = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen["auth"] = request.headers.get("authorization")
+        seen["host"] = request.url.host
+        return httpx.Response(200, json=[{"modelId": "meta-llama/Llama-2-7b-chat-hf"}, {"modelId": "mistralai/Mistral-7B-Instruct-v0.1"}])
+
+    _patch_client(monkeypatch, handler)
+    result = await fetch_models(name="Hugging Face", api_key="hf-key")
+
+    assert seen["auth"] == "Bearer hf-key"
+    assert seen["host"] == "huggingface.co"
+    assert result.models == ["meta-llama/Llama-2-7b-chat-hf", "mistralai/Mistral-7B-Instruct-v0.1"]
+
+
+async def test_deepseek_name_variations(monkeypatch):
+    """DeepSeek provider name variations are recognized."""
+    import httpx
+
+    for name in ["DeepSeek", "Deep Seek", "Deep-Seek"]:
+        seen = {}
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            seen["host"] = request.url.host
+            return httpx.Response(200, json={"data": [{"id": "test-model"}]})
+
+        _patch_client(monkeypatch, handler)
+        result = await fetch_models(name=name, api_key="test-key")
+        assert result.models == ["test-model"], f"Failed for name: {name}"
+        assert seen["host"] == "api.deepseek.com", f"Wrong host for {name}: {seen.get('host')}"
+
+
+async def test_huggingface_name_variations(monkeypatch):
+    """Hugging Face provider name variations are recognized."""
+    import httpx
+
+    for name in ["Hugging Face", "HuggingFace", "HF"]:
+        seen = {}
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            seen["host"] = request.url.host
+            return httpx.Response(200, json=[{"modelId": "test-model"}])
+
+        _patch_client(monkeypatch, handler)
+        result = await fetch_models(name=name, api_key="test-key")
+        assert result.models == ["test-model"], f"Failed for name: {name}"
+        assert seen["host"] == "huggingface.co", f"Wrong host for {name}: {seen.get('host')}"
