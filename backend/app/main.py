@@ -15,6 +15,7 @@ from app.api.routes_providers import router as providers_router
 from app.api.routes_translate import router as translate_router
 from app.config import settings
 from app.database import AsyncSessionLocal, engine
+from app.models import TranslationLog
 from app.models.book import STATUS_FAILED, STATUS_PROCESSING, BookHistory
 
 log = logging.getLogger("thikha.startup")
@@ -24,7 +25,8 @@ async def recover_orphaned_jobs() -> int:
     """Mark jobs orphaned by a crash/restart as failed (PRD §5.7).
 
     No worker owns a `processing` row after a restart, so the UI would spin
-    on it forever. Their partial/seeded output is discarded too, matching
+    on it forever. The reason is audited in `translation_logs` as required by
+    PRD §5.7, and the partial/seeded output is discarded too, matching
     `_finalize_failed` and the UI's "partial output was discarded" promise.
     Returns the number of rows recovered. Raises if the DB is unreachable.
     """
@@ -49,9 +51,19 @@ async def recover_orphaned_jobs() -> int:
             .where(BookHistory.id.in_([r.id for r in rows]))
             .values(status=STATUS_FAILED)
         )
+        # Audit trail: why the row became failed (PRD §5.7, reason `restart`).
+        session.add_all(
+            TranslationLog(
+                book_id=row.id, status=STATUS_FAILED, error_message="restart"
+            )
+            for row in rows
+        )
         await session.commit()
     for row in rows:
-        (data_dir / row.file_path).unlink(missing_ok=True)
+        path = data_dir / row.file_path
+        path.unlink(missing_ok=True)
+        # Stale rebuild temp from a crash mid-build.
+        path.with_name(path.name + ".tmp").unlink(missing_ok=True)
     return len(rows)
 
 
